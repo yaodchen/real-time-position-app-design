@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="来接你啦"/>
+  <title>来接你啦</title>
+
+  <!-- Firebase SDK -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-database-compat.min.js"></script>
+
+  <style>
+    /* ── 设计系统变量 ── */
+    :root {
+      --pink:       #FF6B8A;
+      --pink-light: #FFB3C1;
+      --pink-pale:  #FFF0F3;
+      --coral:      #FF8C69;
+      --warm:       #FFF5E4;
+      --brown:      #5C3D2E;
+      --gray:       #8E8E93;
+      --gray-light: #F2F2F7;
+      --white:      #FFFFFF;
+      --shadow:     0 4px 24px rgba(255,107,138,0.15);
+      --shadow-sm:  0 2px 8px rgba(0,0,0,0.08);
+      --radius:     20px;
+      --radius-sm:  12px;
+      --font:       'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: var(--font);
+      background: var(--warm);
+      height: 100vh; height: 100dvh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ════════════════════════════════
+       启动屏 / 欢迎页
+    ════════════════════════════════ */
+    #screen-welcome {
+      position: fixed; inset: 0; z-index: 100;
+      background: linear-gradient(160deg, #FFE4EC 0%, #FFF5E4 60%, #FFE8D6 100%);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 40px 32px;
+      animation: fadeIn .4s ease;
+    }
+    .welcome-emoji { font-size: 72px; margin-bottom: 16px; animation: bounce 2s infinite; }
+    @keyframes bounce {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-8px); }
+    }
+    .welcome-title {
+      font-size: 28px; font-weight: 700;
+      color: var(--brown); letter-spacing: 2px; margin-bottom: 8px;
+    }
+    .welcome-sub { font-size: 14px; color: var(--gray); margin-bottom: 48px; }
+
+    .btn-primary {
+      width: 100%; max-width: 320px;
+      padding: 16px; border-radius: 50px; border: none; cursor: pointer;
+      font-size: 16px; font-weight: 600; font-family: var(--font);
+      background: linear-gradient(135deg, var(--pink), var(--coral));
+      color: white; box-shadow: 0 8px 24px rgba(255,107,138,0.4);
+      transition: transform .15s, box-shadow .15s;
+      margin-bottom: 12px;
+    }
+    .btn-primary:active { transform: scale(0.97); box-shadow: 0 4px 12px rgba(255,107,138,0.3); }
+
+    .btn-secondary {
+      width: 100%; max-width: 320px;
+      padding: 16px; border-radius: 50px; border: 2px solid var(--pink-light); cursor: pointer;
+      font-size: 16px; font-weight: 600; font-family: var(--font);
+      background: white; color: var(--pink);
+      transition: transform .15s;
+    }
+    .btn-secondary:active { transform: scale(0.97); }
+
+    /* ════════════════════════════════
+       绑定好友页
+    ════════════════════════════════ */
+    #screen-bind {
+      position: fixed; inset: 0; z-index: 90;
+      background: var(--warm);
+      display: none; flex-direction: column;
+      padding: 60px 24px 40px;
+      animation: slideUp .3s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; } to { opacity: 1; }
+    }
+
+    .screen-title {
+      font-size: 24px; font-weight: 700; color: var(--brown);
+      margin-bottom: 8px;
+    }
+    .screen-sub { font-size: 14px; color: var(--gray); margin-bottom: 32px; line-height: 1.6; }
+
+    .my-id-box {
+      background: white; border-radius: var(--radius);
+      padding: 20px; margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .my-id-label { font-size: 12px; color: var(--gray); margin-bottom: 6px; }
+    .my-id-value {
+      font-size: 28px; font-weight: 700; color: var(--pink);
+      letter-spacing: 4px;
+    }
+    .my-id-copy {
+      font-size: 12px; color: var(--gray); margin-top: 4px; cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .input-group { margin-bottom: 16px; }
+    .input-label { font-size: 13px; color: var(--brown); font-weight: 600; margin-bottom: 8px; display: block; }
+    .input-field {
+      width: 100%; padding: 14px 16px;
+      border: 2px solid var(--gray-light); border-radius: var(--radius-sm);
+      font-size: 16px; font-family: var(--font);
+      background: white; outline: none;
+      transition: border-color .2s;
+    }
+    .input-field:focus { border-color: var(--pink-light); }
+
+    .friend-card {
+      background: white; border-radius: var(--radius);
+      padding: 16px 20px; margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .friend-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink-light), var(--pink-pale));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+    .friend-name { font-size: 16px; font-weight: 600; color: var(--brown); }
+    .friend-id   { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    /* ════════════════════════════════
+       角色选择页
+    ════════════════════════════════ */
+    #screen-role {
+      position: fixed; inset: 0; z-index: 80;
+      background: var(--warm);
+      display: none; flex-direction: column;
+      padding: 60px 24px 40px;
+      animation: slideUp .3s ease;
+    }
+
+    .role-card {
+      background: white; border-radius: var(--radius);
+      padding: 28px 24px; margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex; align-items: center; gap: 20px;
+      cursor: pointer; border: 2px solid transparent;
+      transition: border-color .2s, box-shadow .2s, transform .15s;
+    }
+    .role-card:active { transform: scale(0.98); }
+    .role-card.selected { border-color: var(--pink); box-shadow: var(--shadow); }
+    .role-emoji { font-size: 40px; }
+    .role-name  { font-size: 18px; font-weight: 700; color: var(--brown); margin-bottom: 4px; }
+    .role-desc  { font-size: 13px; color: var(--gray); line-height: 1.5; }
+
+    /* ════════════════════════════════
+       地图主界面
+    ════════════════════════════════ */
+    #screen-map {
+      position: fixed; inset: 0; z-index: 70;
+      display: none; flex-direction: column;
+    }
+
+    #amap-container {
+      flex: 1; width: 100%;
+      position: relative;
+    }
+
+    /* 顶部信息栏 */
+    .map-topbar {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+      padding: 50px 16px 16px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0.95) 70%, transparent);
+    }
+    .trip-info-card {
+      background: white; border-radius: var(--radius);
+      padding: 14px 18px; box-shadow: var(--shadow);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .trip-eta   { font-size: 22px; font-weight: 700; color: var(--brown); }
+    .trip-eta-label { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .trip-status-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #34C759; box-shadow: 0 0 0 3px rgba(52,199,89,0.2);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 3px rgba(52,199,89,0.2); }
+      50%      { box-shadow: 0 0 0 6px rgba(52,199,89,0.05); }
+    }
+
+    /* 底部面板 */
+    .map-bottom {
+      position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+      padding: 16px 16px 34px;
+      background: linear-gradient(to top, rgba(255,255,255,0.98) 80%, transparent);
+    }
+
+    /* 快捷语句 */
+    .quick-msgs {
+      display: flex; gap: 8px; overflow-x: auto;
+      padding-bottom: 12px; scrollbar-width: none;
+    }
+    .quick-msgs::-webkit-scrollbar { display: none; }
+    .quick-btn {
+      flex-shrink: 0; padding: 8px 14px;
+      background: white; border: 1.5px solid var(--pink-light);
+      border-radius: 50px; font-size: 13px; color: var(--pink);
+      font-family: var(--font); cursor: pointer;
+      white-space: nowrap; box-shadow: var(--shadow-sm);
+      transition: background .15s, color .15s, transform .1s;
+    }
+    .quick-btn:active {
+      background: var(--pink); color: white; transform: scale(0.95);
+    }
+
+    /* 主操作按钮 */
+    .map-action-btn {
+      width: 100%; padding: 16px; border-radius: 50px; border: none; cursor: pointer;
+      font-size: 17px; font-weight: 700; font-family: var(--font);
+      background: linear-gradient(135deg, var(--pink), var(--coral));
+      color: white; box-shadow: 0 8px 24px rgba(255,107,138,0.4);
+      transition: transform .15s;
+    }
+    .map-action-btn:active { transform: scale(0.97); }
+    .map-action-btn.arrived {
+      background: linear-gradient(135deg, #34C759, #30D158);
+      box-shadow: 0 8px 24px rgba(52,199,89,0.4);
+    }
+
+    /* 司机标记 */
+    .driver-marker {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--pink), var(--coral));
+      border-radius: 50%; border: 3px solid white;
+      box-shadow: 0 4px 12px rgba(255,107,138,0.5);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      animation: markerPulse 2s infinite;
+    }
+    @keyframes markerPulse {
+      0%,100% { transform: scale(1); }
+      50%      { transform: scale(1.08); }
+    }
+
+    /* ════════════════════════════════
+       完成页
+    ════════════════════════════════ */
+    #screen-done {
+      position: fixed; inset: 0; z-index: 95;
+      background: linear-gradient(160deg, #FFE4EC 0%, #FFF5E4 100%);
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 40px 32px;
+      animation: fadeIn .4s ease;
+    }
+    .done-emoji { font-size: 80px; margin-bottom: 16px; animation: bounce 1.5s 3; }
+    .done-title { font-size: 26px; font-weight: 700; color: var(--brown); margin-bottom: 8px; }
+    .done-sub   { font-size: 14px; color: var(--gray); text-align: center; line-height: 1.8; margin-bottom: 16px; }
+    .done-stats {
+      background: white; border-radius: var(--radius);
+      padding: 20px 32px; box-shadow: var(--shadow-sm);
+      display: flex; gap: 32px; margin-bottom: 40px;
+    }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 22px; font-weight: 700; color: var(--pink); }
+    .stat-label { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    /* ════════════════════════════════
+       Toast 提示
+    ════════════════════════════════ */
+    #toast {
+      position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
+      background: rgba(44,44,46,0.9); color: white;
+      padding: 10px 20px; border-radius: 50px;
+      font-size: 14px; z-index: 999;
+      opacity: 0; transition: opacity .3s;
+      pointer-events: none; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    /* 通用隐藏 */
+    .hidden { display: none !important; }
+    .flex   { display: flex !important; }
+
+    /* 加载占位 */
+    .map-loading {
+      position: absolute; inset: 0;
+      background: var(--pink-pale);
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 12px; z-index: 5;
+    }
+    .map-loading-text { font-size: 14px; color: var(--gray); }
+    .spinner {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid var(--pink-light);
+      border-top-color: var(--pink);
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 配置提示 */
+    .config-notice {
+      background: #FFF3CD; border: 1px solid #FFEAA7;
+      border-radius: var(--radius-sm); padding: 12px 16px;
+      font-size: 12px; color: #856404; line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .config-notice strong { color: #6B4E00; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     ① 欢迎页
+══════════════════════════════════ -->
+<div id="screen-welcome">
+  <div class="welcome-emoji">🚗💕</div>
+  <div class="welcome-title">来接你啦</div>
+  <div class="welcome-sub">专属于你们的接送小助手</div>
+
+  <button class="btn-primary" onclick="goTo('bind')">开始使用</button>
+  <button class="btn-secondary" onclick="goTo('bind')" style="margin-top:0">我已有账号</button>
+</div>
+
+<!-- ══════════════════════════════════
+     ② 绑定好友页
+══════════════════════════════════ -->
+<div id="screen-bind" style="display:none; flex-direction:column;">
+  <div class="screen-title">绑定另一半 💑</div>
+  <div class="screen-sub">把你的专属 ID 发给对方，或者输入对方的 ID 添加好友关系</div>
+
+  <div class="my-id-box">
+    <div class="my-id-label">我的专属 ID</div>
+    <div class="my-id-value" id="my-id-display">----</div>
+    <div class="my-id-copy" onclick="copyMyId()">📋 点击复制，发给对方</div>
+  </div>
+
+  <div class="input-group">
+    <label class="input-label">昵称（让对方认出你）</label>
+    <input class="input-field" id="my-nickname" type="text" placeholder="例如：小明 / 宝贝" maxlength="10"/>
+  </div>
+
+  <div class="input-group">
+    <label class="input-label">输入对方的 ID</label>
+    <input class="input-field" id="friend-id-input" type="text" placeholder="输入 6 位 ID" maxlength="6"/>
+  </div>
+
+  <!-- 已绑定好友列表 -->
+  <div id="friend-list"></div>
+
+  <button class="btn-primary" onclick="addFriend()" style="margin-top:8px">添加好友</button>
+  <button class="btn-secondary" onclick="goTo('role')" style="margin-top:12px">下一步 →</button>
+</div>
+
+<!-- ══════════════════════════════════
+     ③ 角色选择页
+══════════════════════════════════ -->
+<div id="screen-role" style="display:none; flex-direction:column;">
+  <div class="screen-title">今天你是？ 🤔</div>
+  <div class="screen-sub">选择你的角色，开始这次接送</div>
+
+  <div class="role-card" id="role-driver" onclick="selectRole('driver')">
+    <div class="role-emoji">🚗</div>
+    <div>
+      <div class="role-name">我是司机</div>
+      <div class="role-desc">我来接你，实时分享我的位置<br/>让 TA 随时看到我在哪里</div>
+    </div>
+  </div>
+
+  <div class="role-card" id="role-passenger" onclick="selectRole('passenger')">
+    <div class="role-emoji">🧍</div>
+    <div>
+      <div class="role-name">我是乘客</div>
+      <div class="role-desc">等 TA 来接我，发送我的位置<br/>实时追踪 TA 在哪里</div>
+    </div>
+  </div>
+
+  <!-- 选择接送对象 -->
+  <div id="select-friend-wrap" class="hidden" style="margin-top:8px;">
+    <label class="input-label">选择接送对象</label>
+    <div id="select-friend-list"></div>
+  </div>
+
+  <button class="btn-primary" id="start-trip-btn" onclick="startTrip()" style="margin-top:auto">出发！🚀</button>
+</div>
+
+<!-- ══════════════════════════════════
+     ④ 地图主界面
+══════════════════════════════════ -->
+<div id="screen-map" style="display:none; flex-direction:column; position:relative;">
+  <div id="amap-container" style="position:absolute; inset:0;">
+    <div class="map-loading" id="map-loading">
+      <div class="spinner"></div>
+      <div class="map-loading-text">地图加载中…</div>
+    </div>
+    <!-- 高德地图将注入此处 -->
+  </div>
+
+  <!-- 顶部信息栏 -->
+  <div class="map-topbar">
+    <div class="trip-info-card">
+      <div>
+        <div class="trip-eta" id="eta-display">--</div>
+        <div class="trip-eta-label" id="eta-label">预计到达时间</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px; color:var(--gray);" id="distance-display">计算中…</div>
+        <div style="display:flex; align-items:center; gap:6px; justify-content:flex-end; margin-top:6px;">
+          <div class="trip-status-dot"></div>
+          <span style="font-size:12px; color:var(--gray);">实时追踪中</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部面板 -->
+  <div class="map-bottom">
+    <div class="quick-msgs" id="quick-msgs-container">
+      <!-- 动态生成 -->
+    </div>
+    <button class="map-action-btn" id="main-action-btn" onclick="handleMainAction()">
+      接到啦 ✅
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     ⑤ 完成页
+══════════════════════════════════ -->
+<div id="screen-done" style="display:none; flex-direction:column;">
+  <div class="done-emoji">🎉</div>
+  <div class="done-title" id="done-title">顺利接到啦！</div>
+  <div class="done-sub" id="done-sub">又一次幸福的接送记录下来了<br/>感谢你们的相互陪伴 💕</div>
+
+  <div class="done-stats">
+    <div class="stat-item">
+      <div class="stat-value" id="stat-duration">--</div>
+      <div class="stat-label">本次用时</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="stat-count">--</div>
+      <div class="stat-label">累计接送</div>
+    </div>
+  </div>
+
+  <button class="btn-primary" onclick="goHome()">回到首页</button>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- 高德地图 JS API（请替换为你自己的 Key） -->
+<script>
+  // ══════════════════════════════════════
+  // ⚠️  配置区域 — 上线前必须替换以下内容
+  // ══════════════════════════════════════
+  const CONFIG = {
+    // 高德地图 JS API Key
+    AMAP_KEY: 'd5276302eb11209fea254fac15ad25ce',
+
+    // Firebase 配置
+    FIREBASE: {
+      apiKey:            "AIzaSyDHLgXCO13MlLw-VPLULkrMK7pVIcRI6wk",
+      authDomain:        "real-time-position-app-design.firebaseapp.com",
+      databaseURL:       "https://real-time-position-app-design-default-rtdb.firebaseio.com",
+      projectId:         "real-time-position-app-design",
+      storageBucket:     "real-time-position-app-design.firebasestorage.app",
+      messagingSenderId: "750797334595",
+      appId:             "1:750797334595:web:679125b87ddf711e354cf6",
+      measurementId:     "G-JYVXLJNZ0S"
+    }
+  };
+
+  // ══════════════════════════════════════
+  // 应用状态
+  // ══════════════════════════════════════
+  const State = {
+    myId:        '',
+    myNickname:  '',
+    friends:     [],       // [{id, nickname}]
+    selectedFriend: null,
+    role:        '',       // 'driver' | 'passenger'
+    tripId:      '',
+    tripStart:   null,
+    map:         null,
+    driverMarker:    null,
+    passengerMarker: null,
+    watchId:     null,
+    db:          null,
+    isDemoMode:  false,    // 未配置 Key 时展示演示效果
+  };
+
+  // 快捷语句配置（可扩展为用户自定义）
+  const QUICK_MSGS = {
+    driver: [
+      { emoji: '🚦', text: '等红灯，马上到' },
+      { emoji: '🅿️', text: '找停车位中' },
+      { emoji: '📍', text: '快到了！' },
+      { emoji: '🔍', text: '在找你，在哪呢' },
+      { emoji: '❤️', text: '在路上，等我哦' },
+    ],
+    passenger: [
+      { emoji: '📍', text: '我在门口等你' },
+      { emoji: '⏳', text: '我还没好，稍等5分钟' },
+      { emoji: '🙏', text: '注意安全，不着急' },
+      { emoji: '👋', text: '我看到你了！' },
+      { emoji: '❤️', text: '辛苦了，等你哦' },
+    ]
+  };
+
+  // ══════════════════════════════════════
+  // 工具函数
+  // ══════════════════════════════════════
+  function genId() {
+    return Math.random().toString(36).substr(2, 6).toUpperCase();
+  }
+
+  function showToast(msg, dur = 2000) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), dur);
+  }
+
+  function goTo(screenId) {
+    document.querySelectorAll('[id^="screen-"]').forEach(s => {
+      s.style.display = 'none';
+    });
+    const el = document.getElementById('screen-' + screenId);
+    el.style.display = 'flex';
+  }
+
+  function saveLocal() {
+    localStorage.setItem('lajienila_state', JSON.stringify({
+      myId:      State.myId,
+      myNickname: State.myNickname,
+      friends:   State.friends,
+    }));
+  }
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem('lajienila_state');
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      State.myId       = s.myId       || genId();
+      State.myNickname = s.myNickname || '';
+      State.friends    = s.friends    || [];
+    } catch(e) {
+      State.myId = genId();
+    }
+  }
+
+  function getTripCount() {
+    return parseInt(localStorage.getItem('trip_count') || '0');
+  }
+  function incTripCount() {
+    localStorage.setItem('trip_count', getTripCount() + 1);
+  }
+
+  // ══════════════════════════════════════
+  // 初始化
+  // ══════════════════════════════════════
+  function init() {
+    loadLocal();
+    if (!State.myId) State.myId = genId();
+    saveLocal();
+
+    document.getElementById('my-id-display').textContent = State.myId;
+    if (State.myNickname) {
+      document.getElementById('my-nickname').value = State.myNickname;
+    }
+    renderFriendList();
+
+    // 检查是否已配置 Firebase
+    if (CONFIG.FIREBASE.apiKey !== 'YOUR_FIREBASE_API_KEY') {
+      try {
+        firebase.initializeApp(CONFIG.FIREBASE);
+        State.db = firebase.database();
+      } catch(e) { console.warn('Firebase init failed', e); }
+    } else {
+      State.isDemoMode = true;
+      console.info('演示模式：未配置 Firebase，位置同步功能不可用');
+    }
+
+    goTo('welcome');
+  }
+
+  // ══════════════════════════════════════
+  // 绑定页逻辑
+  // ══════════════════════════════════════
+  function copyMyId() {
+    navigator.clipboard?.writeText(State.myId)
+      .then(() => showToast('ID 已复制！发给 TA 吧 💕'))
+      .catch(() => showToast('请手动复制：' + State.myId));
+  }
+
+  function addFriend() {
+    const nick = document.getElementById('my-nickname').value.trim();
+    const fid  = document.getElementById('friend-id-input').value.trim().toUpperCase();
+
+    if (!nick) { showToast('先填写你的昵称吧～'); return; }
+    if (fid.length !== 6) { showToast('请输入 6 位 ID'); return; }
+    if (fid === State.myId) { showToast('不能添加自己哦 😄'); return; }
+    if (State.friends.find(f => f.id === fid)) { showToast('已经添加过啦！'); return; }
+
+    State.myNickname = nick;
+    State.friends.push({ id: fid, nickname: '对方 ' + fid, emoji: '💕' });
+    saveLocal();
+    renderFriendList();
+    document.getElementById('friend-id-input').value = '';
+    showToast('添加成功！');
+  }
+
+  function renderFriendList() {
+    const container = document.getElementById('friend-list');
+    container.innerHTML = '';
+    State.friends.forEach(f => {
+      container.innerHTML += `
+        <div class="friend-card">
+          <div class="friend-avatar">${f.emoji || '💕'}</div>
+          <div>
+            <div class="friend-name">${f.nickname}</div>
+            <div class="friend-id">ID: ${f.id}</div>
+          </div>
+        </div>`;
+    });
+  }
+
+  // ══════════════════════════════════════
+  // 角色选择逻辑
+  // ══════════════════════════════════════
+  function selectRole(role) {
+    State.role = role;
+    document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('role-' + role).classList.add('selected');
+
+    const wrap = document.getElementById('select-friend-wrap');
+    if (State.friends.length > 0) {
+      wrap.classList.remove('hidden');
+      const list = document.getElementById('select-friend-list');
+      list.innerHTML = '';
+      State.friends.forEach(f => {
+        const el = document.createElement('div');
+        el.className = 'friend-card';
+        el.style.cursor = 'pointer';
+        el.style.border = '2px solid transparent';
+        el.innerHTML = `
+          <div class="friend-avatar">${f.emoji || '💕'}</div>
+          <div>
+            <div class="friend-name">${f.nickname}</div>
+            <div class="friend-id">ID: ${f.id}</div>
+          </div>`;
+        el.onclick = () => {
+          document.querySelectorAll('#select-friend-list .friend-card')
+            .forEach(c => c.style.borderColor = 'transparent');
+          el.style.borderColor = 'var(--pink)';
+          State.selectedFriend = f;
+        };
+        list.appendChild(el);
+      });
+      // 默认选第一个
+      if (State.friends.length > 0) {
+        State.selectedFriend = State.friends[0];
+        list.firstChild.style.borderColor = 'var(--pink)';
+      }
+    } else {
+      wrap.classList.add('hidden');
+    }
+  }
+
+  // ══════════════════════════════════════
+  // 开始行程
+  // ══════════════════════════════════════
+  function startTrip() {
+    if (!State.role) { showToast('请先选择你的角色'); return; }
+
+    State.tripId    = State.myId + '_' + Date.now();
+    State.tripStart = Date.now();
+
+    goTo('map');
+    initMap();
+    renderQuickMsgs();
+    updateActionBtn();
+  }
+
+  // ══════════════════════════════════════
+  // 高德地图初始化
+  // ══════════════════════════════════════
+  function initMap() {
+    if (CONFIG.AMAP_KEY === 'YOUR_AMAP_KEY') {
+      // 演示模式：显示静态提示
+      document.getElementById('map-loading').innerHTML = `
+        <div style="padding:32px; text-align:center;">
+          <div style="font-size:40px; margin-bottom:12px;">🗺️</div>
+          <div style="font-size:15px; font-weight:600; color:var(--brown); margin-bottom:8px;">演示模式</div>
+          <div style="font-size:13px; color:var(--gray); line-height:1.7; max-width:260px;">
+            配置高德地图 API Key 后<br/>地图将在此处实时显示<br/><br/>
+            <strong style="color:var(--pink)">快捷语句和行程记录功能正常可用</strong>
+          </div>
+        </div>`;
+      startLocationWatch();
+      return;
+    }
+
+    // 动态加载高德地图 JS API
+    const script = document.createElement('script');
+    script.src = `https://webapi.amap.com/maps?v=2.0&key=${CONFIG.AMAP_KEY}&callback=onAmapLoaded&plugin=AMap.Driving,AMap.Geolocation`;
+    document.head.appendChild(script);
+  }
+
+  window.onAmapLoaded = function() {
+    document.getElementById('map-loading').style.display = 'none';
+
+    State.map = new AMap.Map('amap-container', {
+      zoom: 15,
+      mapStyle: 'amap://styles/whitesmoke',
+      resizeEnable: true,
+    });
+
+    // 添加定位控件
+    const geolocation = new AMap.Geolocation({
+      enableHighAccuracy: true,
+      timeout: 10000,
+      buttonPosition: 'RB',
+    });
+    State.map.addControl(geolocation);
+
+    startLocationWatch();
+  };
+
+  // ══════════════════════════════════════
+  // 位置追踪 & Firebase 同步
+  // ══════════════════════════════════════
+  function startLocationWatch() {
+    if (!navigator.geolocation) {
+      showToast('此设备不支持定位', 3000);
+      return;
+    }
+
+    State.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+        updateMyPosition(lat, lng);
+      },
+      (err) => {
+        console.warn('定位失败:', err);
+        showToast('定位获取失败，请检查权限设置', 3000);
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
+  }
+
+  function updateMyPosition(lat, lng) {
+    // 上传到 Firebase
+    if (State.db && State.selectedFriend) {
+      const sessionKey = [State.myId, State.selectedFriend.id].sort().join('_');
+      const roleKey    = State.role === 'driver' ? 'driver' : 'passenger';
+      State.db.ref(`sessions/${sessionKey}/${roleKey}`).set({
+        lat, lng, ts: Date.now(), nickname: State.myNickname || State.myId
+      });
+
+      // 监听对方位置
+      const otherKey = State.role === 'driver' ? 'passenger' : 'driver';
+      State.db.ref(`sessions/${sessionKey}/${otherKey}`).on('value', snap => {
+        const data = snap.val();
+        if (data) updateOtherMarker(data.lat, data.lng, data.nickname);
+      });
+    }
+
+    // 更新自己在地图上的标记
+    if (State.map) {
+      if (!State.myMarker) {
+        State.myMarker = new AMap.Marker({
+          position: [lng, lat],
+          content: `<div class="driver-marker">${State.role === 'driver' ? '🚗' : '🧍'}</div>`,
+          offset: new AMap.Pixel(-22, -22),
+        });
+        State.map.add(State.myMarker);
+        State.map.setCenter([lng, lat]);
+      } else {
+        State.myMarker.setPosition([lng, lat]);
+      }
+    }
+  }
+
+  function updateOtherMarker(lat, lng, nickname) {
+    if (!State.map) return;
+    const emoji = State.role === 'driver' ? '🧍' : '🚗';
+    if (!State.otherMarker) {
+      State.otherMarker = new AMap.Marker({
+        position: [lng, lat],
+        content: `<div style="
+          background:white; border:2px solid var(--pink); border-radius:50%;
+          width:40px; height:40px; display:flex; align-items:center;
+          justify-content:center; font-size:18px; box-shadow:var(--shadow);">
+          ${emoji}</div>`,
+        offset: new AMap.Pixel(-20, -20),
+        label: { content: nickname, direction: 'top' }
+      });
+      State.map.add(State.otherMarker);
+    } else {
+      State.otherMarker.setPosition([lng, lat]);
+    }
+    // 计算路线（仅司机视角）
+    if (State.role === 'driver' && State.myMarker) {
+      calcRoute(State.myMarker.getPosition(), [lng, lat]);
+    }
+  }
+
+  function calcRoute(from, to) {
+    if (!State.map || !window.AMap?.Driving) return;
+    if (!State.driving) {
+      State.driving = new AMap.Driving({
+        map: State.map,
+        hideMarkers: true,
+        showTraffic: true,
+      });
+    }
+    State.driving.search(from, to, (status, result) => {
+      if (status === 'complete' && result.routes?.[0]) {
+        const route = result.routes[0];
+        const mins  = Math.ceil(route.time / 60);
+        const km    = (route.distance / 1000).toFixed(1);
+        document.getElementById('eta-display').textContent    = mins + ' 分钟';
+        document.getElementById('distance-display').textContent = km + ' 公里';
+      }
+    });
+  }
+
+  // ══════════════════════════════════════
+  // 快捷语句
+  // ══════════════════════════════════════
+  function renderQuickMsgs() {
+    const msgs = QUICK_MSGS[State.role] || QUICK_MSGS.driver;
+    const container = document.getElementById('quick-msgs-container');
+    container.innerHTML = '';
+    msgs.forEach(m => {
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.textContent = m.emoji + ' ' + m.text;
+      btn.onclick = () => sendQuickMsg(m.text);
+      container.appendChild(btn);
+    });
+  }
+
+  function sendQuickMsg(text) {
+    if (State.db && State.selectedFriend) {
+      const sessionKey = [State.myId, State.selectedFriend.id].sort().join('_');
+      State.db.ref(`sessions/${sessionKey}/messages`).push({
+        from: State.myNickname || State.myId,
+        text, ts: Date.now()
+      });
+    }
+    showToast('已发送：' + text + ' 💬');
+  }
+
+  // ══════════════════════════════════════
+  // 主操作按钮
+  // ══════════════════════════════════════
+  function updateActionBtn() {
+    const btn = document.getElementById('main-action-btn');
+    if (State.role === 'driver') {
+      btn.textContent = '接到啦 ✅';
+      btn.classList.remove('arrived');
+    } else {
+      btn.textContent = '已经上车啦 🎉';
+      btn.classList.add('arrived');
+    }
+  }
+
+  function handleMainAction() {
+    // 停止位置追踪
+    if (State.watchId) navigator.geolocation.clearWatch(State.watchId);
+
+    // 计算用时
+    const elapsed = Math.round((Date.now() - State.tripStart) / 60000);
+    incTripCount();
+
+    // 记录到历史
+    const history = JSON.parse(localStorage.getItem('trip_history') || '[]');
+    history.push({
+      date:     new Date().toLocaleDateString('zh-CN'),
+      role:     State.role,
+      friend:   State.selectedFriend?.nickname || '未知',
+      duration: elapsed,
+    });
+    localStorage.setItem('trip_history', JSON.stringify(history));
+
+    // 清理 Firebase 会话
+    if (State.db && State.selectedFriend) {
+      const sessionKey = [State.myId, State.selectedFriend.id].sort().join('_');
+      State.db.ref(`sessions/${sessionKey}`).remove();
+    }
+
+    showDone(elapsed);
+  }
+
+  function showDone(elapsed) {
+    const count = getTripCount();
+    document.getElementById('stat-duration').textContent = elapsed + ' 分钟';
+    document.getElementById('stat-count').textContent    = count + ' 次';
+
+    if (State.role === 'driver') {
+      document.getElementById('done-title').textContent = '顺利接到啦！';
+      document.getElementById('done-sub').textContent   = '辛苦了司机大人 🚗\n又一次幸福的接送记录下来了 💕';
+    } else {
+      document.getElementById('done-title').textContent = '已上车啦！';
+      document.getElementById('done-sub').textContent   = 'TA 来接你了，注意安全 💕\n这次接送已记录';
+    }
+
+    goTo('done');
+  }
+
+  function goHome() {
+    State.role           = '';
+    State.selectedFriend = null;
+    State.tripId         = '';
+    State.tripStart      = null;
+    State.map            = null;
+    State.myMarker       = null;
+    State.otherMarker    = null;
+    State.driving        = null;
+    goTo('role');
+  }
+
+  // 启动
+  init();
+</script>
+</body>
+</html>
